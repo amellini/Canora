@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -188,10 +189,12 @@ public sealed class CatalogService
 
 	// Scelta della settimana: musica nuova dalle radio di Deezer degli artisti di partenza e, con il token, da LB Radio;
 	// niente brani già ascoltati nel mese né di quegli artisti o di quelli della presentazione. Resta la stessa fino a
-	// domenica: la prima apertura della settimana la fa e la salva.
+	// domenica: la prima apertura della settimana la fa e la salva. Aggiungere o togliere il token la rifà subito.
+	// ponytail: conta solo se il token c'è, sostituirlo con un altro non la rifà.
 	public async Task<List<Track>> WeeklyPickAsync(CancellationToken token)
 	{
-		var week = $"{ISOWeek.GetYear(DateTime.Now)}-{ISOWeek.GetWeekOfYear(DateTime.Now)}";
+		var week = $"{ISOWeek.GetYear(DateTime.Now)}-{ISOWeek.GetWeekOfYear(DateTime.Now)}"
+			+ (Preferences.Default.Get(ListenBrainzTokenKey, "").Length > 0 ? "+lb" : "");
 		if (Preferences.Default.Get(WeeklyPickWeekKey, "") == week)
 		{
 			var json = Preferences.Default.Get(WeeklyPickKey, "");
@@ -457,35 +460,46 @@ public sealed class CatalogService
 		return [.. radio.Data.Select(t => ToTrack(t, t.Album?.CoverBig))];
 	}
 
-	// LB Radio (playlist JSPF) con un prompt dagli artisti della settimana, "artist:(Muse):3 artist:(Placebo):1": il
-	// peso sono gli ascolti. I brani arrivano senza video: come quelli di Deezer li abbina MatchAsync ("dz:mb:<mbid>").
+	// LB Radio (playlist JSPF), una per artista della settimana ("artist:(Muse)"): con più artisti in un prompt solo, uno
+	// che MusicBrainz non trova ("KoЯn", un canale YouTube) fa rifiutare tutto con un 400. Le radio si alternano col peso
+	// degli ascolti (1–5 brani a giro). I brani arrivano senza video: come quelli di Deezer li abbina MatchAsync ("dz:mb:<mbid>").
 	async Task<List<Track>> ListenBrainzAsync(List<(string Artist, int Plays)> artists, CancellationToken token)
 	{
 		var key = Preferences.Default.Get(ListenBrainzTokenKey, "");
 		if (key.Length == 0 || artists.Count == 0)
 			return [];
-		var prompt = string.Join(' ', artists.Select(a => $"artist:({a.Artist.Replace("(", "").Replace(")", "")}):{Math.Clamp(a.Plays, 1, 5)}"));
-		using var request = new HttpRequestMessage(HttpMethod.Get, $"1/explore/lb-radio?prompt={Uri.EscapeDataString(prompt)}&mode=easy");
-		request.Headers.Authorization = new AuthenticationHeaderValue("Token", key);
-		using var response = await ListenBrainz.SendAsync(request, token);
-		response.EnsureSuccessStatusCode();
-		using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
-		if (!json.RootElement.TryGetProperty("payload", out var payload) || !payload.TryGetProperty("jspf", out var jspf)
-			|| !jspf.TryGetProperty("playlist", out var playlist) || !playlist.TryGetProperty("track", out var tracks))
-			return [];
-		List<Track> result = [];
-		foreach (var t in tracks.EnumerateArray())
+		var radios = await Task.WhenAll(artists.Select(a => LbRadioAsync(a.Artist)));
+		return [.. radios.SelectMany((radio, k) => radio.Select((track, i) => (track, turn: i / Math.Clamp(artists[k].Plays, 1, 5))))
+			.OrderBy(x => x.turn)
+			.Select(x => x.track)];
+
+		async Task<List<Track>> LbRadioAsync(string artist)
 		{
-			var title = Text(t, "title");
-			var creator = Text(t, "creator");
-			if (title.Length == 0 || creator.Length == 0)
-				continue;
-			var identifier = t.TryGetProperty("identifier", out var id) ? id.ValueKind == JsonValueKind.Array ? id.EnumerateArray().FirstOrDefault().GetString() : id.GetString() : null;
-			var mbid = identifier?.Split('/').LastOrDefault() ?? $"{creator}-{title}";
-			TimeSpan? duration = t.TryGetProperty("duration", out var ms) && ms.TryGetInt64(out var millis) ? TimeSpan.FromMilliseconds(millis) : null;
-			result.Add(new($"{Track.CatalogPrefix}mb:{mbid}", title, creator, duration, CoverArt(t)));
+			var prompt = $"artist:({artist.Replace("(", "").Replace(")", "")})";
+			using var request = new HttpRequestMessage(HttpMethod.Get, $"1/explore/lb-radio?prompt={Uri.EscapeDataString(prompt)}&mode=easy");
+			request.Headers.Authorization = new AuthenticationHeaderValue("Token", key);
+			using var response = await ListenBrainz.SendAsync(request, token);
+			if (response.StatusCode == HttpStatusCode.BadRequest)
+				return []; // artista che LB non trova: si va avanti con gli altri
+			response.EnsureSuccessStatusCode(); // un token sbagliato (401) invece finisce su Sentry
+			using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
+			if (!json.RootElement.TryGetProperty("payload", out var payload) || !payload.TryGetProperty("jspf", out var jspf)
+				|| !jspf.TryGetProperty("playlist", out var playlist) || !playlist.TryGetProperty("track", out var tracks))
+				return [];
+			List<Track> result = [];
+			foreach (var t in tracks.EnumerateArray())
+			{
+				var title = Text(t, "title");
+				var creator = Text(t, "creator");
+				if (title.Length == 0 || creator.Length == 0)
+					continue;
+				var identifier = t.TryGetProperty("identifier", out var id) ? id.ValueKind == JsonValueKind.Array ? id.EnumerateArray().FirstOrDefault().GetString() : id.GetString() : null;
+				var mbid = identifier?.Split('/').LastOrDefault() ?? $"{creator}-{title}";
+				TimeSpan? duration = t.TryGetProperty("duration", out var ms) && ms.TryGetInt64(out var millis) ? TimeSpan.FromMilliseconds(millis) : null;
+				result.Add(new($"{Track.CatalogPrefix}mb:{mbid}", title, creator, duration, CoverArt(t)));
+			}
+			return result;
 		}
-		return result;
 
 		static string Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
