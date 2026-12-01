@@ -74,7 +74,7 @@
 		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="12.0.0" />
 		<!-- Solo per Popup (ActionPopup), come in ChuckWalker che lo usa già su MAUI 11. -->
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
-		<PackageReference Include="YoutubeExplode" Version="6.6.3" />
+		<PackageReference Include="YoutubeExplode" Version="6.6.4" />
 		<!-- Playlist e recenti. Come in ChuckWalker: la 1.11 porta da sé SQLitePCLRaw 3 + SourceGear.sqlite3 e non
 		     vuole SQLitePCLRaw.bundle_green (che aggiungerebbe un secondo libe_sqlite3.so e due avvisi NU1903). -->
 		<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
