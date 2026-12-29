@@ -281,7 +281,7 @@ public sealed partial class PodcastsViewModel : ObservableObject
 			}
 			catch (Exception ex)
 			{
-				SentrySdk.Logger.LogWarning("Feed non aggiornato ({0}): {1}", podcast.Title, ex.Message);
+				SentrySdk.Logger.LogWarning("Feed non aggiornato: {0}", ex.Message);
 			}
 		}
 	}

@@ -307,7 +307,7 @@ public sealed class CatalogService
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
-				Sentry.SentrySdk.Logger.LogWarning("Uscite di {0} non lette: {1}", artist.Name, ex.Message);
+				Sentry.SentrySdk.Logger.LogWarning("Uscite di un artista non lette: {0}", ex.Message);
 				return [];
 			}
 		}));
@@ -360,7 +360,7 @@ public sealed class CatalogService
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
-			Sentry.SentrySdk.Logger.LogWarning("Playlist «{0}» non trovata: {1}", query, ex.Message);
+			Sentry.SentrySdk.Logger.LogWarning("Playlist dei redattori non trovata: {0}", ex.Message);
 			return null;
 		}
 	}
@@ -554,7 +554,7 @@ public sealed class CatalogService
 			var best = videos.Where(v => Gap(v) <= 3).OrderByDescending(v => v.Author.ChannelTitle.EndsWith("- Topic", StringComparison.Ordinal)).FirstOrDefault()
 				?? videos.Where(v => Gap(v) <= 15).MinBy(Gap)
 				?? videos.FirstOrDefault()
-				?? throw new InvalidOperationException($"Nessun video per «{track.Artist} {track.Title}»");
+				?? throw new InvalidOperationException($"Nessun video per {track.Id}");
 			var match = new CatalogMatchEntity { CatalogId = track.Id, VideoId = best.Id.Value };
 			matches[track.Id] = match.VideoId;
 			db.Write(c => c.InsertOrReplace(match));

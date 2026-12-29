@@ -360,12 +360,21 @@ public sealed partial class PlayerViewModel(YoutubeClient youtube, LibraryStore 
 
 	void SaveState(double position) => state.Save(queue, index, QueueHeader, QueueTitle, queueSource, position, Duration);
 
-	void OnMediaFailed(object? sender, MediaFailedEventArgs e) => MainThread.BeginInvokeOnMainThread(() =>
+	// MediaElement 13 solleva MediaFailed anche quando il brano è a posto e manca solo il contorno: Android rifiuta il
+	// servizio della notifica con l'app in background (il brano resta in pausa, senza audio focus, e riparte col play).
+	// Saltarlo sarebbe sbagliato, e a Sentry l'errore lo manda già la libreria. Lo stato è Failed solo se è il brano a non
+	// andare; si legge qui e non sul thread UI, dove può essere già cambiato.
+	void OnMediaFailed(object? sender, MediaFailedEventArgs e)
 	{
-		SentrySdk.CaptureMessage($"MediaFailed: {e.ErrorMessage}", SentryLevel.Error);
-		IsLoading = false;
-		Fail();
-	});
+		if (player?.CurrentState != MediaElementState.Failed)
+			return;
+		MainThread.BeginInvokeOnMainThread(() =>
+		{
+			SentrySdk.CaptureMessage($"MediaFailed: {e.ErrorMessage}", SentryLevel.Error);
+			IsLoading = false;
+			Fail();
+		});
+	}
 
 	// La coda è una copia della lista da cui si è toccato il brano (risultati, playlist, recenti).
 	// Riproduzione chiesta prima che esista il player (app avviata dall'assistente vocale, vedi AssistantFunctions):

@@ -13,7 +13,7 @@ using Canora.ViewModels;
 
 namespace Canora;
 
-// MediaElement 10 crea l'ExoPlayer con le impostazioni di default: niente audio focus (suona sopra le altre app
+// MediaElement (anche la 13) crea l'ExoPlayer con le impostazioni di default: niente audio focus (suona sopra le altre app
 // e le chiamate), niente pausa quando si staccano le cuffie, niente wake lock di rete a schermo spento.
 // Si recupera il player dalla PlayerView interna e lo si configura come un player musicale.
 static class PlayerTuning
