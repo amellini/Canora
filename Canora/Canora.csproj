@@ -71,10 +71,10 @@
 		<!-- Dalla 12 ha gli asset net11 (la 10 e la 11 giravano su quelli net10 per compatibilità in avanti). MAUI 11
 		     non concede più InternalsVisibleTo al toolkit. Da riprovare su Android a ogni salto di versione:
 		     PlayerTuning raggiunge a mano ExoPlayer e MediaManager.session. -->
-		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="12.0.0" />
+		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="13.0.0" />
 		<!-- Solo per Popup (ActionPopup), come in ChuckWalker che lo usa già su MAUI 11. -->
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
-		<PackageReference Include="YoutubeExplode" Version="6.6.4" />
+		<PackageReference Include="YoutubeExplode" Version="6.6.5" />
 		<!-- Playlist e recenti. Come in ChuckWalker: la 1.11 porta da sé SQLitePCLRaw 3 + SourceGear.sqlite3 e non
 		     vuole SQLitePCLRaw.bundle_green (che aggiungerebbe un secondo libe_sqlite3.so e due avvisi NU1903). -->
 		<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
