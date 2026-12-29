@@ -103,7 +103,7 @@
 							</VerticalStackLayout>
 							<!-- Windows: volume (lo stesso del player espanso, salvato fra un avvio e l'altro) -->
 							<HorizontalStackLayout Grid.Column="2" IsVisible="{OnIdiom Default=False, Desktop=True}" Spacing="8" VerticalOptions="Center" Margin="0,0,12,0">
-								<Label Text="&#xE767;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+								<Label Text="&#xE767;" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons, Segoe MDL2 Assets'}" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
 								<Slider Value="{Binding Volume}" Minimum="0" Maximum="1" WidthRequest="120" VerticalOptions="Center"
 										MinimumTrackColor="{DynamicResource TextPrimary}" MaximumTrackColor="{DynamicResource ProgressTrack}" ThumbColor="{DynamicResource TextPrimary}"
 										SemanticProperties.Description="Volume" />

@@ -290,7 +290,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 			}
 			catch (Exception ex)
 			{
-				Sentry.SentrySdk.Logger.LogWarning("Copertina del genere {0} non caricata: {1}", genre, ex.Message);
+				Sentry.SentrySdk.Logger.LogWarning("Copertina di un genere non caricata: {0}", ex.Message);
 			}
 		}
 	}

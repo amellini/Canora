@@ -44,7 +44,9 @@ public class DesktopSearchBox : Border
 		var lens = new Label
 		{
 			Text = "", // Search
+#if WINDOWS
 			FontFamily = "Segoe Fluent Icons, Segoe MDL2 Assets",
+#endif
 			FontSize = 16,
 			WidthRequest = 44,
 			HorizontalTextAlignment = TextAlignment.Center,

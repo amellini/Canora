@@ -49,8 +49,21 @@ public static class MauiProgram
 				// Messo nell'assembly dal csproj; vuoto (build senza SENTRY_DSN) spegne Sentry.
 				options.Dsn = typeof(MauiProgram).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
 					.FirstOrDefault(a => a.Key == "SentryDsn")?.Value ?? "";
+#if LOCAL_BUILD
+				// Senza, l'SDK scrive «production» anche qui, e su Sentry gli errori delle prove si confondono con quelli
+				// delle release (vedi LOCAL_BUILD nel csproj).
+				options.Environment = "development";
 				options.TracesSampleRate = 1.0;
+#else
+				options.TracesSampleRate = 0.1;
+#endif
 				options.EnableLogs = true;
+				// Ogni ILogger delle librerie arriva a Sentry due volte, come evento (da Error in su) e come log: un filtro per
+				// ciascuno. builder.Logging.AddFilter non basta: vince la regola che UseSentry mette per i suoi provider.
+				// MediaManager (MediaElement) scrive lo stesso errore che dà a MediaFailed, già segnalato dal player; con
+				// un'eccezione resta, perché porta lo stack.
+				options.SetBeforeSend((e, _) => IsFontNoise(e.Message?.Formatted) || e is { Logger: "MediaManager", Exception: null } ? null : e);
+				options.SetBeforeSendLog(log => IsFontNoise(log.Message) ? null : log);
 			})
 			.ConfigureFonts(fonts =>
 			{
@@ -139,6 +152,10 @@ public static class MauiProgram
 
 		return builder.Build();
 	}
+
+	// MAUI cerca i font di sistema anche fra i file dell'app e ogni volta scrive un errore, ma le icone si vedono: era
+	// quasi tutto quello che arrivava su Sentry. Corretto in MAUI 11.0.20: da togliere passando a quella.
+	static bool IsFontNoise(string? message) => message?.Contains("Segoe Fluent Icons", StringComparison.Ordinal) == true;
 
 #if WINDOWS
 	static readonly Microsoft.UI.Xaml.Input.PointerEventHandler ShiftWheel = (sender, e) =>

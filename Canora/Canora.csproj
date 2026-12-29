@@ -103,6 +103,12 @@
 		</AssemblyAttribute>
 	</ItemGroup>
 
+	<!-- Build fatte sul PC, Debug o Release: a Sentry si dichiarano «development» (MauiProgram.cs). Le release le fa GitHub
+	     Actions, che mette GITHUB_ACTIONS=true da sé. Non basta DEBUG: sul telefono si provano anche le Release. -->
+	<PropertyGroup Condition="'$(GITHUB_ACTIONS)' != 'true'">
+		<DefineConstants>$(DefineConstants);LOCAL_BUILD</DefineConstants>
+	</PropertyGroup>
+
 	<!-- Icone dei pulsanti nell'anteprima della taskbar (Platforms/Windows/Taskbar.cs): accanto all'exe, LoadImage
 	     le legge da file. -->
 	<ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows'">
