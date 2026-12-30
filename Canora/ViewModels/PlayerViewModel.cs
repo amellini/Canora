@@ -518,14 +518,20 @@ public sealed partial class PlayerViewModel(YoutubeClient youtube, LibraryStore 
 			SetSource(track, source, next, videoId,
 				token => AudioCache.SaveAsync(videoId, audio.Container.Name, (path, t) => youtube.Videos.Streams.DownloadAsync(audio, path, null, t).AsTask(), token));
 		}
-		catch (OperationCanceledException) when (cts.IsCancellationRequested)
+		catch (Exception) when (cts.IsCancellationRequested)
 		{
+			// Si sta già caricando un altro brano: com'è finito questo non conta più.
 		}
 		catch (Exception ex)
 		{
 			SentrySdk.CaptureException(ex);
 			IsLoading = false;
 			Fail();
+			// Nessun altro brano in arrivo (coda finita, o troppi errori): il player ha ancora l'audio di quello di prima, che
+			// continuerebbe (o ripartirebbe col play) sotto il titolo nuovo. Vuoto, tace, e il play dell'app ricarica il brano
+			// mostrato (vedi TogglePlay).
+			if (loading == cts)
+				player.Source = null;
 		}
 	}
 
@@ -707,7 +713,7 @@ public sealed partial class PlayerViewModel(YoutubeClient youtube, LibraryStore 
 			return Task.CompletedTask;
 		Position = at.TotalSeconds;
 		UpdateLyric();
-		return player.SeekTo(at);
+		return SeekUnloaded(at.TotalSeconds) ? Task.CompletedTask : player.SeekTo(at);
 	}
 
 	Task AdvanceAsync(bool manual)
